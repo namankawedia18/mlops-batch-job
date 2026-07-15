@@ -1,6 +1,7 @@
 import time
 
 from utils.config import load_config
+from utils.cli import parse_arguments
 from utils.data_loader import load_dataset
 from utils.validator import validate_dataset
 from utils.processor import calculate_rolling_mean, generate_signal
@@ -14,7 +15,9 @@ from utils.metrics import (
 def main():
     start_time = time.perf_counter()
 
-    logger = setup_logger("output/run.log")
+    args = parse_arguments()
+
+    logger = setup_logger(args.log_file)
 
     try:
         # ----------------------------
@@ -22,7 +25,7 @@ def main():
         # ----------------------------
         logger.info("Starting pipeline...")
 
-        config = load_config("config.yaml")
+        config = load_config(args.config)
 
         logger.info(
             f"Configuration loaded | "
@@ -34,7 +37,7 @@ def main():
         # ----------------------------
         # Load Dataset
         # ----------------------------
-        df = load_dataset("data/data.csv")
+        df = load_dataset(args.input)
 
         logger.info(f"Dataset loaded successfully. Rows: {len(df)}")
 
@@ -61,7 +64,7 @@ def main():
         signal_rate = df["signal"].mean()
 
         metrics = write_success_metrics(
-            output_path="output/metrics.json",
+            output_path=args.output,
             version=config["version"],
             rows_processed=len(df),
             signal_rate=signal_rate,
@@ -83,7 +86,7 @@ def main():
         logger.error(str(e))
 
         write_error_metrics(
-            output_path="output/metrics.json",
+            output_path=args.output,
             version="unknown",
             error_message=str(e)
         )

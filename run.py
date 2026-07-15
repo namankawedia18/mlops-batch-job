@@ -1,17 +1,25 @@
+import time
+
 from utils.config import load_config
 from utils.data_loader import load_dataset
 from utils.validator import validate_dataset
 from utils.processor import calculate_rolling_mean, generate_signal
 from utils.logger import setup_logger
+from utils.metrics import (
+    write_success_metrics,
+    write_error_metrics
+)
 
 
 def main():
+    start_time = time.perf_counter()
 
     logger = setup_logger("output/run.log")
-    print("Logger initialized")
 
     try:
-
+        # ----------------------------
+        # Load Configuration
+        # ----------------------------
         logger.info("Starting pipeline...")
 
         config = load_config("config.yaml")
@@ -23,6 +31,9 @@ def main():
             f"version={config['version']}"
         )
 
+        # ----------------------------
+        # Load Dataset
+        # ----------------------------
         df = load_dataset("data/data.csv")
 
         logger.info(f"Dataset loaded successfully. Rows: {len(df)}")
@@ -31,6 +42,9 @@ def main():
 
         logger.info("Dataset validation passed.")
 
+        # ----------------------------
+        # Processing
+        # ----------------------------
         df = calculate_rolling_mean(df, config["window"])
 
         logger.info("Rolling mean calculated.")
@@ -39,15 +53,43 @@ def main():
 
         logger.info("Signals generated.")
 
-        print(df.head())
+        # ----------------------------
+        # Metrics
+        # ----------------------------
+        latency_ms = (time.perf_counter() - start_time) * 1000
+
+        signal_rate = df["signal"].mean()
+
+        metrics = write_success_metrics(
+            output_path="output/metrics.json",
+            version=config["version"],
+            rows_processed=len(df),
+            signal_rate=signal_rate,
+            latency_ms=latency_ms,
+            seed=config["seed"]
+        )
+
+        logger.info(f"Metrics generated: {metrics}")
 
         logger.info("Pipeline completed successfully.")
+
+        print("\n===== Pipeline Summary =====")
+        print(df.head())
+        print("\nMetrics:")
+        print(metrics)
 
     except Exception as e:
 
         logger.error(str(e))
 
-        print(f"Error: {e}")
+        write_error_metrics(
+            output_path="output/metrics.json",
+            version="unknown",
+            error_message=str(e)
+        )
+
+        print(f"\nError: {e}")
+
 
 if __name__ == "__main__":
     main()

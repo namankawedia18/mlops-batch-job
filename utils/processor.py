@@ -24,8 +24,10 @@ def generate_signal(df: pd.DataFrame) -> pd.DataFrame:
 
     df = df.copy()
 
-    df["signal"] = (
-        df["close"] > df["rolling_mean"]
-    ).astype(int)
+    df["signal"] = 0
 
+    mask = df["close"] > df["rolling_mean"]
+
+    df.loc[mask, "signal"] = 1
+    
     return df
